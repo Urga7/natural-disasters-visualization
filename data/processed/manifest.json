@@ -1,0 +1,155 @@
+{
+  "window": {
+    "start": 2000,
+    "end": 2025
+  },
+  "layers": {
+    "temperature": {
+      "files": [
+        "temperature.csv",
+        "temperature_1850.csv"
+      ],
+      "rows": 25,
+      "value": {
+        "field": "anomaly_c",
+        "unit": "°C vs. 1951-1980 average"
+      },
+      "coverage": {
+        "first": "2000-01-01",
+        "last": "2024-12-31"
+      },
+      "source": "Berkeley Earth, Global Land + Ocean temperature (Rohde & Hausfather 2020)",
+      "notes": "Global annual mean. temperature_1850.csv has the full record for context."
+    },
+    "earthquakes": {
+      "files": [
+        "earthquakes.csv"
+      ],
+      "rows": 181598,
+      "value": {
+        "field": "mag",
+        "unit": "magnitude"
+      },
+      "coverage": {
+        "first": "2000-01-01",
+        "last": "2025-12-31"
+      },
+      "source": "U.S. Geological Survey, ANSS Comprehensive Earthquake Catalog (ComCat)",
+      "notes": "Global events, magnitude >= 4.5."
+    },
+    "cyclones": {
+      "files": [
+        "cyclones.csv",
+        "cyclone_tracks.csv"
+      ],
+      "rows": 2686,
+      "track_points": 82157,
+      "value": {
+        "field": "max_wind_kt",
+        "unit": "kt (1-min sustained where available)"
+      },
+      "coverage": {
+        "first": "2000-01-01",
+        "last": "2025-12-31"
+      },
+      "source": "NOAA NCEI, International Best Track Archive for Climate Stewardship (IBTrACS) v04r01",
+      "notes": "Main tracks only, 6-hourly points. Wind = USA_WIND, falling back to WMO_WIND."
+    },
+    "wildfires": {
+      "files": [
+        "wildfires/2000.csv",
+        "wildfires/2001.csv",
+        "wildfires/2002.csv",
+        "wildfires/2003.csv",
+        "wildfires/2004.csv",
+        "wildfires/2005.csv",
+        "wildfires/2006.csv",
+        "wildfires/2007.csv",
+        "wildfires/2008.csv",
+        "wildfires/2009.csv",
+        "wildfires/2010.csv",
+        "wildfires/2011.csv",
+        "wildfires/2012.csv",
+        "wildfires/2013.csv",
+        "wildfires/2014.csv",
+        "wildfires/2015.csv",
+        "wildfires/2016.csv",
+        "wildfires/2017.csv",
+        "wildfires/2018.csv",
+        "wildfires/2019.csv",
+        "wildfires/2020.csv",
+        "wildfires/2021.csv",
+        "wildfires/2022.csv",
+        "wildfires/2023.csv",
+        "wildfires/2024.csv",
+        "wildfires/2025.csv",
+        "wildfires_monthly.csv"
+      ],
+      "years": [
+        2000,
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "rows": 1624224,
+      "detections": 102650217,
+      "value": {
+        "field": "count",
+        "unit": "fire detections per cell per month",
+        "secondary": "frp_sum (MW)"
+      },
+      "cell_deg": 1.0,
+      "count_quantiles": {
+        "0.5": 7.0,
+        "0.75": 31.0,
+        "0.9": 135.0,
+        "0.95": 309.0,
+        "0.99": 1042.0
+      },
+      "coverage": {
+        "first": "2000-11-01",
+        "last": "2025-12-01"
+      },
+      "source": "NASA FIRMS, MODIS Collection 6.1 active fire detections (MCD14ML), https://doi.org/10.5067/FIRMS/MODIS/MCD14ML",
+      "notes": "Vegetation fires only (type 0), confidence >= 30. Monthly counts on a 1.0 degree grid; lat/lon are cell centres."
+    },
+    "floods": {
+      "files": [
+        "floods.csv"
+      ],
+      "rows": 3924,
+      "value": {
+        "field": "impact_index",
+        "unit": "DFO flood impact index, log10(duration x severity x area)"
+      },
+      "coverage": {
+        "first": "2000-01-01",
+        "last": "2024-01-06"
+      },
+      "source": "DFO - Flood Observatory, Global Flood Records, Zenodo, https://doi.org/10.5281/zenodo.19288170",
+      "notes": "Point = area-weighted centroid of the affected-area outline. Release 0.9.0 ends in Dec 2023."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# Downloaded source data (large; recreate with `python -m pipeline download`)
+data/raw/
+*.part
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / web app
+node_modules/
+dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
