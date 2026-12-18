@@ -1,9 +1,4 @@
-"""Wildfires: NASA FIRMS, MODIS Collection 6.1 active fire detections (standard processing).
-
-Yearly archives of country-level CSVs: https://firms.modaps.eosdis.nasa.gov/country/
-About 1.8 GB compressed for 2000-2025. The zips are read directly (no unpacking) and
-millions of detections are aggregated into monthly counts per grid cell, one file per year.
-"""
+"""https://firms.modaps.eosdis.nasa.gov/country/ (yearly zips of country CSVs, ~1.8 GB in total)"""
 from __future__ import annotations
 
 import zipfile
@@ -23,6 +18,7 @@ OUT_DIR = PROCESSED / NAME
 SOURCE = ("NASA FIRMS, MODIS Collection 6.1 active fire detections (MCD14ML), "
           "https://doi.org/10.5067/FIRMS/MODIS/MCD14ML")
 COLS = ["latitude", "longitude", "acq_date", "confidence", "frp", "type"]
+VEGETATION_FIRE = 0
 
 
 def _zip_name(year: int) -> str:
@@ -56,7 +52,7 @@ def _aggregate_year(path) -> pd.DataFrame:
             if df.empty:
                 continue
             if "type" in df:
-                df = df[df["type"].fillna(0) == 0]          # 0 = presumed vegetation fire
+                df = df[df["type"].fillna(0) == VEGETATION_FIRE]
             conf = pd.to_numeric(df["confidence"], errors="coerce")
             df = df[conf.fillna(0) >= FIRE_MIN_CONFIDENCE]
             if df.empty:
@@ -106,8 +102,7 @@ def process() -> dict:
     monthly["frp_sum"] = monthly["frp_sum"].round(1)
     files.append(write_csv(monthly, PROCESSED / "wildfires_monthly.csv"))
 
-    # Percentile thresholds of cell counts over the whole period, so the web app can size
-    # cells consistently across years without loading every file first.
+    # Lets the web app size cells consistently across years without loading every year first.
     all_counts = pd.concat([pd.read_csv(f, usecols=["count"])["count"] for f in files[:-1]])
     quantiles = {str(q): float(all_counts.quantile(q)) for q in (0.5, 0.75, 0.9, 0.95, 0.99)}
 

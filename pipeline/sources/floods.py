@@ -1,12 +1,7 @@
-"""Floods: DFO Flood Observatory, "Global Flood Records" (the former Global Active Archive of
-Large Flood Events), published on Zenodo.
+"""https://floodobservatory.colorado.edu/wiki/FloodRecords
 
-https://floodobservatory.colorado.edu/wiki/FloodRecords
-https://doi.org/10.5281/zenodo.19288170 (always resolves to the latest version)
-
-The GeoPackage holds one outline (multipolygon) of the affected area per flood. A GeoPackage
-is an SQLite database, so it is read with Python's built-in sqlite3: no GIS libraries needed.
-Each outline is reduced to its area-weighted centroid for the map.
+A GeoPackage is an SQLite database, so the flood outlines are read with the built-in sqlite3
+and parsed from WKB here instead of requiring a GIS library.
 """
 from __future__ import annotations
 
@@ -35,12 +30,10 @@ def download_raw(force: bool = False) -> None:
         gpkg = next(f for f in record["files"] if f["key"].endswith(".gpkg"))
         url = gpkg["links"]["self"]
         print(f"  Zenodo version {record.get('metadata', {}).get('version', '?')}: {gpkg['key']}")
-    except Exception as e:  # the API is only used to find the newest version
+    except Exception as e:
         print(f"    could not look up the latest version ({e}); using the known one")
     download(url, RAW_DIR / FILE, force=force)
 
-
-# --- GeoPackage geometry -> centroid ---------------------------------------------------------
 
 _ENVELOPE_DOUBLES = {0: 0, 1: 4, 2: 6, 3: 6, 4: 8}
 
@@ -50,7 +43,6 @@ def _dims(gtype: int) -> int:
 
 
 def _polygon(wkb: bytes, pos: int):
-    """Parse one WKB Polygon at pos. Returns (list of Nx2 ring arrays, position after it)."""
     order = "<" if wkb[pos] == 1 else ">"
     dims = _dims(struct.unpack_from(order + "I", wkb, pos + 1)[0])
     (nrings,) = struct.unpack_from(order + "I", wkb, pos + 5)
@@ -66,7 +58,6 @@ def _polygon(wkb: bytes, pos: int):
 
 
 def _polygons(wkb: bytes, pos: int):
-    """List of polygons (each a list of rings, outer ring first) in a WKB Polygon/MultiPolygon."""
     order = "<" if wkb[pos] == 1 else ">"
     base = struct.unpack_from(order + "I", wkb, pos + 1)[0] % 1000
     if base == 3:
@@ -83,7 +74,6 @@ def _polygons(wkb: bytes, pos: int):
 
 
 def _centroid(blob: bytes) -> tuple[float, float]:
-    """Area-weighted centroid (lon, lat) of a GeoPackage polygon geometry; holes subtract."""
     if not blob or blob[:2] != b"GP":
         return (np.nan, np.nan)
     flags = blob[3]
@@ -99,7 +89,7 @@ def _centroid(blob: bytes) -> tuple[float, float]:
             continue
         cx = ((x + x1) * cross).sum() / (6 * a)
         cy = ((y + y1) * cross).sum() / (6 * a)
-        sign = 1 if ring == 0 else -1   # outer ring adds, holes subtract
+        sign = 1 if ring == 0 else -1
         total_a += sign * abs(a)
         total_x += sign * abs(a) * cx
         total_y += sign * abs(a) * cy
@@ -107,8 +97,6 @@ def _centroid(blob: bytes) -> tuple[float, float]:
         return (np.nan, np.nan)
     return (total_x / total_a, total_y / total_a)
 
-
-# --- processing ---------------------------------------------------------------------------
 
 def process() -> dict:
     src = RAW_DIR / FILE
@@ -129,7 +117,7 @@ def process() -> dict:
     area, severity = num("Area"), num("Severity")
     duration = num("Duration").fillna((ended - began).dt.days + 1)
     impact = num("FloodImpactIndex")
-    # DFO's flood magnitude: log10(duration x severity x area). Fills any missing index.
+    # DFO's own definition of the index, for records that lack it.
     impact = impact.fillna(np.log10((duration * severity * area).where(lambda v: v > 0)))
 
     out = pd.DataFrame({

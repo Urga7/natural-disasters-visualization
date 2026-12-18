@@ -1,4 +1,3 @@
-"""Helpers shared by the processing steps."""
 from __future__ import annotations
 
 import json
@@ -10,8 +9,7 @@ from .config import COORD_DECIMALS, END_YEAR, PROCESSED, START_YEAR
 
 
 def percentile(values: pd.Series) -> pd.Series:
-    """Rank of each value within its own hazard, 0-1. This is what the map sizes by,
-    so a top-5% earthquake and a top-5% cyclone get the same size."""
+    """Rank within the hazard (0-1), so a top-5% earthquake and a top-5% cyclone get the same marker size."""
     return values.rank(pct=True, method="average").round(4)
 
 
@@ -36,10 +34,7 @@ def rel(path: Path) -> str:
 
 
 def update_manifest(hazard: str, entry: dict) -> None:
-    """Record what was produced for one hazard in data/processed/manifest.json.
-
-    The web app reads this to know which files exist, their units and the period
-    each layer covers (so a layer is only drawn where its data is reliable)."""
+    """The manifest is the contract with the web app: files, units and the period each layer covers."""
     path = PROCESSED / "manifest.json"
     manifest = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     manifest.setdefault("window", {})

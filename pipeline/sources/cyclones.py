@@ -1,8 +1,7 @@
-"""Tropical cyclones: NOAA NCEI IBTrACS v04r01, "since 1980" subset (CSV).
+"""https://www.ncei.noaa.gov/products/international-best-track-archive
 
-https://www.ncei.noaa.gov/products/international-best-track-archive
 The CSV has a second header row with units, uses a single space for missing values,
-and uses "NA" as the code for the North Atlantic basin (so it must not be read as missing).
+and uses "NA" as the code for the North Atlantic basin, so "NA" must not be read as missing.
 """
 from __future__ import annotations
 

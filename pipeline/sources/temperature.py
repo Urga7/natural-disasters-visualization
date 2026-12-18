@@ -1,9 +1,4 @@
-"""Global temperature: Berkeley Earth Land + Ocean, annual summary.
-
-https://berkeleyearth.org/data/
-Anomalies are relative to the 1951-1980 average. Only the global annual series is needed
-for the anomaly stripes on the timeline.
-"""
+"""https://berkeleyearth.org/data/ (anomalies relative to the 1951-1980 average)"""
 from __future__ import annotations
 
 import pandas as pd

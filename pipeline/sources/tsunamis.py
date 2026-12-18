@@ -1,8 +1,6 @@
-"""Tsunamis: NOAA NCEI / WDS Global Historical Tsunami Database, via the HazEL REST API.
+"""https://www.ngdc.noaa.gov/hazel/view/swagger
 
-https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1/tsunamis/events
-Two tables: source events (where the tsunami started) and runups (coastal places
-where its waves were observed, often many per event).
+Events are where a tsunami started; runups are the coastal places where its waves were observed.
 """
 from __future__ import annotations
 
@@ -54,7 +52,7 @@ def _fetch_all(endpoint: str, filters: dict, force: bool) -> None:
         if page >= total_pages or not batch:
             break
         page += 1
-        time.sleep(0.5)  # be gentle with the API
+        time.sleep(0.5)
     write_json(items, dest)
     print(f"  + {dest.name} ({len(items)} records)")
 

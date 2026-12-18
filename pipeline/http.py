@@ -1,4 +1,3 @@
-"""Small download helpers: retries, progress output, resumable by skipping existing files."""
 from __future__ import annotations
 
 import json
@@ -21,11 +20,7 @@ def _mb(n: int) -> str:
 
 def download(url: str, dest: Path, *, params: dict | None = None, force: bool = False,
              timeout: int = 120, retries: int = 4) -> Path:
-    """Stream url to dest. Skips the download if dest exists (unless force).
-
-    Writes to dest.part first so an interrupted download never looks complete.
-    Raises requests.HTTPError for client errors (4xx) so callers can react.
-    """
+    """Writes to a .part file first, so an interrupted download never looks complete."""
     if dest.exists() and not force:
         print(f"  = {dest.name} already downloaded ({_mb(dest.stat().st_size)})")
         return dest

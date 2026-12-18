@@ -1,9 +1,4 @@
-"""Earthquakes: USGS ANSS ComCat via the FDSN event web service.
-
-https://earthquake.usgs.gov/fdsnws/event/1/
-One query may return at most 20,000 events, so we download a year at a time and
-fall back to monthly requests if a year is ever too large.
-"""
+"""https://earthquake.usgs.gov/fdsnws/event/1/ returns at most 20,000 events per query."""
 from __future__ import annotations
 
 import pandas as pd
@@ -36,7 +31,7 @@ def download_raw(force: bool = False) -> None:
         try:
             download(URL, dest, params=_params(f"{year}-01-01", f"{year + 1}-01-01"), force=force)
         except requests.HTTPError as e:
-            # 400 = over the 20,000-event limit: split the year into months.
+            # USGS answers 400 when a query exceeds the event limit.
             if e.response is None or e.response.status_code != 400:
                 raise
             print(f"    {year}: too many events for one request, downloading by month")
