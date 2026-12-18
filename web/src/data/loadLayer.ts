@@ -1,13 +1,10 @@
-import { csv, extent } from 'd3';
+import { extent } from 'd3';
 import type { HazardEvent, HazardLayer, LayerDefinition } from '../layers/types';
 import { DAY_MS, type TimeRange } from '../time/timeRange';
-import { dataUrl, MissingDataError } from './dataFiles';
 import type { Manifest, ManifestLayer } from './manifest';
 
 export async function loadLayer(definition: LayerDefinition, manifest: Manifest): Promise<HazardLayer> {
-  const events = await csv(dataUrl(definition.file), (row) => definition.parseRow(row)).catch(() => {
-    throw new MissingDataError(definition.file);
-  });
+  const events = await definition.load();
   events.sort((a, b) => a.time - b.time);
   const entry = manifest.layers[definition.id];
   return {

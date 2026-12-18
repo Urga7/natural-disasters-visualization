@@ -1,5 +1,5 @@
 import { ALL_VIEWS, type ViewMode } from '../state/viewMode';
-import { GLYPH_NAMES, scaleGlyphs, type AnimationConfig, type Glyph } from './animation';
+import { scaleGlyphs, type AnimationConfig } from './animation';
 import type { HazardLayer } from './types';
 import { valueExtent, type ValueRange } from './valueFilter';
 
@@ -37,17 +37,19 @@ export const SETTING_IDS = {
   valueRange: 'valueRange',
   glyphScale: 'glyphScale',
   visibleSeconds: 'visibleSeconds',
+  trackWidth: 'trackWidth',
 } as const;
 
 export function valueFilter(valueLabel: string): LayerSetting {
   return { kind: 'range', id: SETTING_IDS.valueRange, label: valueLabel, views: ALL_VIEWS, defaultValue: valueExtent };
 }
 
-export function glyphScale(glyph: Glyph): LayerSetting {
+/** `glyphName` is what the hazard's glyph is called in labels, e.g. "Crack". */
+export function glyphScale(glyphName: string): LayerSetting {
   return {
     kind: 'number',
     id: SETTING_IDS.glyphScale,
-    label: `${GLYPH_NAMES[glyph]} size`,
+    label: `${glyphName} size`,
     unit: '×',
     min: 0.05,
     max: 20,
@@ -56,11 +58,12 @@ export function glyphScale(glyph: Glyph): LayerSetting {
   };
 }
 
-export function visibleDuration(glyph: Glyph): LayerSetting {
+/** `name` is what stays visible and then fades, e.g. "Crack" or "Track". */
+export function visibleDuration(name: string): LayerSetting {
   return {
     kind: 'number',
     id: SETTING_IDS.visibleSeconds,
-    label: `${GLYPH_NAMES[glyph]} stays`,
+    label: `${name} stays`,
     unit: 's, then fades',
     min: 0,
     max: 120,
@@ -69,9 +72,30 @@ export function visibleDuration(glyph: Glyph): LayerSetting {
   };
 }
 
+/** Line width of a moving hazard's track, as a multiple of its default. */
+export function trackWidth(): LayerSetting {
+  return {
+    kind: 'number',
+    id: SETTING_IDS.trackWidth,
+    label: 'Track width',
+    unit: '×',
+    min: 0.1,
+    max: 10,
+    views: ['animated', 'interactive'],
+    defaultValue: () => 1,
+  };
+}
+
 /** The settings every point hazard shares. A hazard can list its own settings after these. */
-export function pointLayerSettings(valueLabel: string, glyph: Glyph): LayerSetting[] {
-  return [valueFilter(valueLabel), glyphScale(glyph), visibleDuration(glyph)];
+export function pointLayerSettings(valueLabel: string, glyphName: string): LayerSetting[] {
+  return [valueFilter(valueLabel), glyphScale(glyphName), visibleDuration(glyphName)];
+}
+
+/** The settings every moving hazard shares: its glyph shows where it is now, its track where it has been. */
+export function trackLayerSettings(valueLabel: string, glyphName: string): LayerSetting[] {
+  // The glyph only marks where a hazard is now, which only the animation shows.
+  const glyph: LayerSetting = { ...glyphScale(glyphName), views: ['animated'] };
+  return [valueFilter(valueLabel), glyph, trackWidth(), visibleDuration('Track')];
 }
 
 export function defaultValues(layer: HazardLayer): SettingValues {

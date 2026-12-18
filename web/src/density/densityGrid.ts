@@ -1,6 +1,6 @@
 import type { Polygon } from 'geojson';
 import { indexRange } from '../layers/indexRange';
-import type { HazardEvent, HazardLayer } from '../layers/types';
+import type { HazardEvent, HazardLayer, Track } from '../layers/types';
 import type { TimeRange } from '../time/timeRange';
 
 export const EARTH_RADIUS_KM = 6371;
@@ -73,19 +73,24 @@ export function cellKeyAt(grid: DensityGrid, lon: number, lat: number): number {
   return band * grid.stride + column;
 }
 
-/** Counts the events of each layer inside the time range, keeping only cells with at least one event. */
+/**
+ * Counts the events of each layer inside the time range, keeping only cells with at least one event. A track counts
+ * once in every cell it passes through, however many of its positions fall there.
+ */
 export function binEvents(grid: DensityGrid, layers: readonly HazardLayer[], timeRange: TimeRange): Map<number, DensityCell> {
   const cells = new Map<number, DensityCell>();
+  const tracksInCell = new Map<number, Set<Track>>();
   for (const layer of layers) {
     const [from, to] = indexRange(layer.times, timeRange);
     for (let i = from; i < to; i++) {
       const event = layer.events[i];
       const key = cellKeyAt(grid, event.lon, event.lat);
       const cell = cells.get(key) ?? createCell(grid, key, layer, event);
+      cells.set(key, cell);
+      if (event.pct > cell.strongest.event.pct) cell.strongest = { layer, event };
+      if (event.track && !firstVisit(tracksInCell, key, event.track)) continue;
       cell.count++;
       cell.counts.set(layer.definition.id, (cell.counts.get(layer.definition.id) ?? 0) + 1);
-      if (event.pct > cell.strongest.event.pct) cell.strongest = { layer, event };
-      cells.set(key, cell);
     }
   }
   for (const cell of cells.values()) {
@@ -93,6 +98,14 @@ export function binEvents(grid: DensityGrid, layers: readonly HazardLayer[], tim
     cell.density = (cell.count * grid.cellKm ** 2) / band.cellAreaKm2;
   }
   return cells;
+}
+
+function firstVisit(tracksInCell: Map<number, Set<Track>>, key: number, track: Track): boolean {
+  const tracks = tracksInCell.get(key) ?? new Set<Track>();
+  tracksInCell.set(key, tracks);
+  if (tracks.has(track)) return false;
+  tracks.add(track);
+  return true;
 }
 
 function createCell(grid: DensityGrid, key: number, layer: HazardLayer, event: HazardEvent): DensityCell {

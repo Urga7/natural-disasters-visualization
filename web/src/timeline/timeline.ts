@@ -14,6 +14,7 @@ import {
   utcMonth,
 } from 'd3';
 import type { AnnualAnomaly } from '../data/temperature';
+import { countedTimes } from '../layers/tracks';
 import type { HazardLayer } from '../layers/types';
 import { visibleLayers, type AppState } from '../state/appState';
 import type { Store } from '../state/store';
@@ -135,7 +136,7 @@ export class Timeline {
     const { id } = layer.definition;
     const cached = this.countsByLayer.get(id);
     if (cached?.layer === layer) return cached.bins;
-    const bins = monthlyCounts(layer.times, this.range);
+    const bins = monthlyCounts(countedTimes(layer), this.range);
     this.countsByLayer.set(id, { layer, bins });
     return bins;
   }

@@ -1,6 +1,7 @@
 import { geoArea } from 'd3';
 import { describe, expect, it } from 'vitest';
 import { CIRCLE_ANIMATION } from '../layers/animation';
+import { assembleTracks } from '../layers/tracks';
 import type { HazardEvent, HazardLayer } from '../layers/types';
 import { binEvents, cellKeyAt, cellOutline, densityGrid, EARTH_RADIUS_KM } from './densityGrid';
 
@@ -9,8 +10,8 @@ const grid = densityGrid(250);
 function layerOf(events: HazardEvent[]): HazardLayer {
   return {
     definition: {
-      id: 'test', label: 'Test', color: '#fff', file: 'test.csv',
-      animation: CIRCLE_ANIMATION, settings: [], parseRow: () => null, formatValue: () => '',
+      id: 'test', label: 'Test', color: '#fff', load: async () => [],
+      animation: CIRCLE_ANIMATION, settings: [], formatValue: () => '',
     },
     events,
     times: Float64Array.from(events, (event) => event.time),
@@ -61,6 +62,18 @@ describe('binEvents', () => {
     expect(cell.strongest.event.pct).toBe(0.9);
     expect(cell.density).toBeGreaterThan(2.7);
     expect(cell.density).toBeLessThan(3.3);
+  });
+});
+
+describe('binEvents with tracks', () => {
+  it('counts a track once in a cell however many of its positions fall there', () => {
+    const tracks = assembleTracks([
+      { trackId: 'a', event: event(1, 139.7, 35.6) },
+      { trackId: 'a', event: event(2, 139.71, 35.61) },
+      { trackId: 'b', event: event(3, 139.72, 35.62) },
+    ]);
+    const [cell] = binEvents(grid, [layerOf(tracks.flatMap((track) => [...track.points]))], [0, 4]).values();
+    expect(cell.count).toBe(2);
   });
 });
 

@@ -27,6 +27,16 @@ export function mountTooltip(container: HTMLElement, store: Store<AppState>, lay
 }
 
 function eventLines({ layer, event }: HoveredEvent): HTMLElement[] {
+  if (event.track) {
+    const { points } = event.track;
+    const [first, last] = [points[0], points[points.length - 1]].map((point) => formatDate(new Date(point.time)));
+    return [
+      line('tooltip-title', layer.definition.label, layer.definition.color),
+      line('tooltip-value', `Peak ${layer.definition.formatValue(event)} · ${formatDate(new Date(event.time))}`),
+      line('tooltip-description', event.description),
+      line('tooltip-description', `${first} – ${last}`),
+    ];
+  }
   return [
     line('tooltip-title', layer.definition.label, layer.definition.color),
     line('tooltip-value', `${layer.definition.formatValue(event)} · ${formatDate(new Date(event.time))}`),

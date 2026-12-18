@@ -1,7 +1,7 @@
 import { scaleSequentialLog, type ScaleSequential } from 'd3';
 import type { HazardLayer } from '../layers/types';
 import type { TimeRange } from '../time/timeRange';
-import { theme } from '../theme';
+import { densityRamp } from '../theme';
 import { binEvents, densityGrid, type DensityCell, type DensityGrid } from './densityGrid';
 
 export interface DensityModel {
@@ -20,11 +20,12 @@ export function densityModel(layers: readonly HazardLayer[], timeRange: TimeRang
   if (cached && sameInputs(cached, layers, timeRange, cellKm)) return cached;
   const grid = densityGrid(cellKm);
   const cells = binEvents(grid, layers, timeRange);
-  cached = { layers, timeRange, grid, cells, color: colorScale(cells) };
+  const ramp = densityRamp(layers.map((layer) => layer.definition.color));
+  cached = { layers, timeRange, grid, cells, color: colorScale(cells, ramp) };
   return cached;
 }
 
-function colorScale(cells: ReadonlyMap<number, DensityCell>): ScaleSequential<string> {
+function colorScale(cells: ReadonlyMap<number, DensityCell>, ramp: (t: number) => string): ScaleSequential<string> {
   let low = Number.POSITIVE_INFINITY;
   let high = 0;
   for (const { density } of cells.values()) {
@@ -32,7 +33,7 @@ function colorScale(cells: ReadonlyMap<number, DensityCell>): ScaleSequential<st
     high = Math.max(high, density);
   }
   if (!Number.isFinite(low)) low = 1;
-  return scaleSequentialLog(theme.densityRamp).domain([low, Math.max(high, low * 10)]);
+  return scaleSequentialLog(ramp).domain([low, Math.max(high, low * 10)]);
 }
 
 function sameInputs(model: DensityModel, layers: readonly HazardLayer[], timeRange: TimeRange, cellKm: number): boolean {

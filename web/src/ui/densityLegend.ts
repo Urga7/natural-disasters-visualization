@@ -2,7 +2,6 @@ import { densityModel } from '../density/densityModel';
 import type { HazardLayer } from '../layers/types';
 import { visibleLayers, type AppState } from '../state/appState';
 import type { Store } from '../state/store';
-import { theme } from '../theme';
 import { formatCount, formatMonth } from './format';
 
 const GRADIENT_STOPS = 12;
@@ -20,8 +19,6 @@ export function mountDensityLegend(container: HTMLElement, store: Store<AppState
     <div class="density-legend-ticks"></div>`;
   container.append(legend);
   const find = (selector: string) => legend.querySelector<HTMLElement>(selector)!;
-  const gradient = Array.from({ length: GRADIENT_STOPS }, (_, i) => theme.densityRamp(i / (GRADIENT_STOPS - 1)));
-  find('.density-legend-bar').style.background = `linear-gradient(to right, ${gradient.join(', ')})`;
 
   const render = (state: AppState) => {
     legend.hidden = state.mode !== 'density';
@@ -36,6 +33,9 @@ export function mountDensityLegend(container: HTMLElement, store: Store<AppState
     find('.density-legend-period').textContent = model.cells.size
       ? `${formatMonth(new Date(start))} – ${formatMonth(new Date(end - 1))}, log scale`
       : 'No events in the selected period';
+    const ramp = model.color.interpolator();
+    const gradient = Array.from({ length: GRADIENT_STOPS }, (_, i) => ramp(i / (GRADIENT_STOPS - 1)));
+    find('.density-legend-bar').style.background = `linear-gradient(to right, ${gradient.join(', ')})`;
     find('.density-legend-bar').hidden = model.cells.size === 0;
     find('.density-legend-ticks').replaceChildren(...ticks(model.color.domain() as [number, number]));
   };

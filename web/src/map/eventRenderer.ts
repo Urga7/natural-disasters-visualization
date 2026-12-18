@@ -1,10 +1,11 @@
 import { rgb } from 'd3';
-import type { AnimationConfig } from '../layers/animation';
+import type { AnimationConfig, Glyph } from '../layers/animation';
 import type { HazardEvent, HazardLayer } from '../layers/types';
 import { DAY_MS } from '../time/timeRange';
 import { createCrackAtlas } from './crackAtlas';
 import { toCartesian, type GlobeFrame } from './globe';
 import { ATTRIBUTES, fragmentShader, vertexShader } from './shaders';
+import { bindQuadCorners, linkProgram, uniformLookup } from './webgl';
 
 export const FLOATS_PER_EVENT = 6;
 const BYTES_PER_EVENT = FLOATS_PER_EVENT * Float32Array.BYTES_PER_ELEMENT;
@@ -24,6 +25,8 @@ export interface DrawSettings {
   fadeDays: number;
   staticOpacity: number;
   strongPass: boolean;
+  /** Turns storm glyphs; radians, advancing with wall-clock time. */
+  spinPhase: number;
 }
 
 /** Days are counted from the start of the time window: epoch milliseconds lose too much precision as 32-bit floats. */
@@ -39,78 +42,74 @@ export function packEvents(layer: HazardLayer, epoch: number): Float32Array {
   return data;
 }
 
+const GLYPH_CODES: Record<Glyph, number> = { circle: 0, crack: 1, cyclone: 2 };
+
+/** Draws point glyphs (circles, cracks, storms) as instanced quads. */
 export class EventRenderer {
-  private readonly gl: WebGL2RenderingContext;
   private readonly program: WebGLProgram;
   private readonly vertexArray: WebGLVertexArrayObject;
-  private readonly uniforms: Map<string, WebGLUniformLocation | null>;
+  private readonly atlas: WebGLTexture;
+  private readonly uniform: (name: string) => WebGLUniformLocation | null;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true });
-    if (!gl) throw new Error('This browser does not support WebGL 2, which the map needs.');
-    this.gl = gl;
+  constructor(private readonly gl: WebGL2RenderingContext) {
     this.program = linkProgram(gl, vertexShader, fragmentShader);
-    this.uniforms = new Map();
+    this.uniform = uniformLookup(gl, this.program);
     this.vertexArray = gl.createVertexArray();
 
     gl.bindVertexArray(this.vertexArray);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(ATTRIBUTES.corner);
-    gl.vertexAttribPointer(ATTRIBUTES.corner, 2, gl.FLOAT, false, 0, 0);
+    bindQuadCorners(gl, ATTRIBUTES.corner);
     for (const location of [ATTRIBUTES.position, ATTRIBUTES.day, ATTRIBUTES.intensity, ATTRIBUTES.seed]) {
       gl.enableVertexAttribArray(location);
       gl.vertexAttribDivisor(location, 1);
     }
+    gl.bindVertexArray(null);
 
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    this.atlas = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.atlas);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, createCrackAtlas());
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-    gl.useProgram(this.program);
-    gl.uniform1i(this.uniform('u_atlas'), 0);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  createBuffer(data: Float32Array): EventBuffer {
+  createBuffer(data: Float32Array, usage: GLenum = this.gl.STATIC_DRAW): EventBuffer {
     const gl = this.gl;
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, data, usage);
     return { buffer, count: data.length / FLOATS_PER_EVENT };
+  }
+
+  /** For glyphs that change every frame, such as storms moving along their tracks. */
+  updateBuffer(target: EventBuffer, data: Float32Array): void {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, target.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    target.count = data.length / FLOATS_PER_EVENT;
   }
 
   deleteBuffer({ buffer }: EventBuffer): void {
     this.gl.deleteBuffer(buffer);
   }
 
-  resize(width: number, height: number, pixelRatio: number): void {
-    this.canvas.width = Math.round(width * pixelRatio);
-    this.canvas.height = Math.round(height * pixelRatio);
-    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-  }
-
-  beginFrame(frame: GlobeFrame): void {
-    const gl = this.gl;
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniformMatrix3fv(this.uniform('u_rotation'), false, frame.matrix);
-    gl.uniform2f(this.uniform('u_center'), frame.center[0], frame.center[1]);
-    gl.uniform1f(this.uniform('u_scale'), frame.scale);
-    gl.uniform2f(this.uniform('u_viewport'), frame.width, frame.height);
-  }
-
-  draw({ buffer }: EventBuffer, [from, to]: [number, number], settings: DrawSettings): void {
+  draw({ buffer }: EventBuffer, [from, to]: [number, number], frame: GlobeFrame, settings: DrawSettings): void {
     if (to <= from) return;
     const gl = this.gl;
     const { animation } = settings;
     const color = rgb(settings.color);
 
+    gl.useProgram(this.program);
+    gl.bindVertexArray(this.vertexArray);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.atlas);
+    gl.uniform1i(this.uniform('u_atlas'), 0);
+    gl.uniformMatrix3fv(this.uniform('u_rotation'), false, frame.matrix);
+    gl.uniform2f(this.uniform('u_center'), frame.center[0], frame.center[1]);
+    gl.uniform1f(this.uniform('u_scale'), frame.scale);
+    gl.uniform2f(this.uniform('u_viewport'), frame.width, frame.height);
     gl.uniform3f(this.uniform('u_color'), color.r / 255, color.g / 255, color.b / 255);
-    gl.uniform1i(this.uniform('u_crack'), animation.glyph === 'crack' ? 1 : 0);
+    gl.uniform1i(this.uniform('u_glyph'), GLYPH_CODES[animation.glyph]);
+    gl.uniform1f(this.uniform('u_spinPhase'), settings.spinPhase);
     gl.uniform3f(this.uniform('u_size'), animation.size.min, animation.size.max, animation.size.exponent);
     gl.uniform1i(this.uniform('u_animated'), settings.animated ? 1 : 0);
     gl.uniform1f(this.uniform('u_now'), settings.nowDays);
@@ -128,33 +127,12 @@ export class EventRenderer {
     gl.vertexAttribPointer(ATTRIBUTES.intensity, 1, gl.FLOAT, false, BYTES_PER_EVENT, offset + 16);
     gl.vertexAttribPointer(ATTRIBUTES.seed, 1, gl.FLOAT, false, BYTES_PER_EVENT, offset + 20);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+    gl.bindVertexArray(null);
   }
-
-  private uniform(name: string): WebGLUniformLocation | null {
-    if (!this.uniforms.has(name)) this.uniforms.set(name, this.gl.getUniformLocation(this.program, name));
-    return this.uniforms.get(name)!;
-  }
-}
-
-function linkProgram(gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string): WebGLProgram {
-  const program = gl.createProgram();
-  gl.attachShader(program, compileShader(gl, gl.VERTEX_SHADER, vertexSource));
-  gl.attachShader(program, compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Shader link failed');
-  return program;
-}
-
-function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type)!;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader compile failed');
-  return shader;
 }
 
 /** Seeded by the event itself rather than its position, so filtering events out doesn't reshuffle the others' cracks. */
-function eventSeed({ time, lon, lat }: HazardEvent): number {
+export function eventSeed({ time, lon, lat }: HazardEvent): number {
   const key = Math.imul(Math.floor(time / 1000), 31) ^ Math.round(lon * 1000) ^ Math.imul(Math.round(lat * 1000), 7);
   return (Math.imul(key, 2_654_435_761) >>> 0) / 4_294_967_296;
 }

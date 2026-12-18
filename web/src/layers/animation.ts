@@ -1,9 +1,7 @@
 import { DAY_MS } from '../time/timeRange';
 import type { HazardEvent } from './types';
 
-export type Glyph = 'circle' | 'crack';
-
-export const GLYPH_NAMES: Record<Glyph, string> = { circle: 'Marker', crack: 'Crack' };
+export type Glyph = 'circle' | 'crack' | 'cyclone';
 
 /** Maps an event to 0–1. Intensity drives the glyph's size, how branched a crack is, and how bright it flashes. */
 export type IntensityScale = (event: HazardEvent) => number;

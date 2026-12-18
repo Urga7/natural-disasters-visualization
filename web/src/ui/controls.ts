@@ -1,4 +1,5 @@
 import { countInRange } from '../layers/indexRange';
+import { countedTimes } from '../layers/tracks';
 import type { HazardLayer } from '../layers/types';
 import { isSpeedUnit, SPEED_UNITS, unitLabel } from '../playback/speed';
 import { visibleLayers, type AppState } from '../state/appState';
@@ -106,7 +107,7 @@ export function mountControls(
     playheadDate.textContent = formatDate(new Date(state.playhead));
 
     const [start, end] = state.selection;
-    const count = visibleLayers(state, layers).reduce((sum, layer) => sum + countInRange(layer.times, state.selection), 0);
+    const count = visibleLayers(state, layers).reduce((sum, layer) => sum + countInRange(countedTimes(layer), state.selection), 0);
     selectionSummary.textContent = `${formatMonth(new Date(start))} – ${formatMonth(new Date(end - 1))} · ${formatCount(count)} events`;
   };
 

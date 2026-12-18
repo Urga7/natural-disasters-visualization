@@ -24,12 +24,13 @@ Read [README.md](README.md) first for what the project is for.
   rendered.
 - Pure logic, such as encodings, binning and parsing, goes in plain functions with a unit test
   beside them (`*.test.ts`).
-- Use D3 for scales, axes, brushing and projections. Draw events with WebGL (`src/map/eventRenderer.ts`),
-  because there are hundreds of thousands of them and the globe redraws them every frame while it
-  spins. Use 2D canvas for the basemap and overlay, and SVG for the timeline and other small,
+- Use D3 for scales, axes, brushing and projections. Draw hazards with WebGL: `src/map/hazardPainter.ts`
+  draws glyphs through `eventRenderer.ts` and tracks through `trackRenderer.ts`, because there are
+  hundreds of thousands of them and the globe redraws them every frame while it spins. Use 2D canvas for the basemap and overlay, and SVG for the timeline and other small,
   interactive graphics.
-- Keep the shaders in `src/map/shaders.ts` in step with the CPU code that mirrors them: `globe.ts`
-  projects points the same way as the vertex shader, and `picking.ts` uses the same glyph sizes.
+- Keep the shaders (`src/map/shaders.ts`, `trackShaders.ts`) in step with the CPU code that mirrors
+  them: `globe.ts` projects points the same way as the vertex shaders, and `picking.ts` uses the
+  same glyph sizes and line widths.
 - Change state only through `store.update`. Components subscribe to the store and render from it.
 
 ### Python (`pipeline/`)
@@ -44,6 +45,10 @@ Read [README.md](README.md) first for what the project is for.
   `data/processed/manifest.json` is the contract between the two.
 - **Every hazard has the same event shape**: time, latitude, longitude, value and `pct`, the
   percentile within its own hazard.
+- **Moving hazards are tracks.** Each recorded position is an event whose `track` links it to the
+  others (`layers/tracks.ts`). Filters rank a whole track by its peak, counts and the histogram count
+  a track once when it begins, and the density view counts it once per cell. The map draws any
+  layer with tracks as lines plus a glyph where each hazard is now.
 - **Each hazard configures its own animation** in its layer definition (`animation`: glyph,
   intensity scale, size, timing, trace opacity). Keep these settings there rather than in the
   renderer.
@@ -65,14 +70,18 @@ Read [README.md](README.md) first for what the project is for.
 1. **Pipeline**: make sure `pipeline/sources/<hazard>.py` writes its processed file with `pct`
    and records the layer in the manifest.
 2. **Layer definition**: add `web/src/layers/<hazard>.ts`, using `earthquakes.ts` as the model:
-   id (the manifest key), label, colour, file, animation, settings, row parser and value
-   formatter. Start the animation from `CIRCLE_ANIMATION` in `layers/animation.ts` and the
-   settings from `pointLayerSettings`, followed by any of the hazard's own. It uses the `pct` percentile as
-   intensity; use `byValue` instead when the value already has a meaningful scale.
+   id (the manifest key), label, colour, `load`, animation, settings and value formatter. Point
+   hazards load with `loadCsv` and `parsePointEvent`; moving hazards build their events with
+   `assembleTracks`, as `cyclones.ts` does. Start the animation from `CIRCLE_ANIMATION` in
+   `layers/animation.ts`. It uses the `pct` percentile as intensity; use `byValue` instead when the
+   value already has a meaningful scale. Start the settings from `pointLayerSettings` or
+   `trackLayerSettings`, followed by any of the hazard's own.
 3. **Registry**: add the definition to `web/src/layers/registry.ts`.
 4. **New glyph**: for a new point glyph, add it to `Glyph` and to the fragment shader. If the
-   hazard isn't drawn as points (cyclone tracks, fire grid cells, flood areas), extend the map
-   rendering for it.
+   hazard is neither points nor tracks (fire grid cells, flood areas), extend the map rendering
+   for it.
+5. **Colour**: pick a hue that stays apart from the other hazards' for colour-blind readers too;
+   the density ramp is derived from it.
 
 ## Commands
 

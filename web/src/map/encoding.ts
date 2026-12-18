@@ -23,3 +23,12 @@ export function cumulativeGlyphArea(packed: Float32Array, animation: AnimationCo
   }
   return totals;
 }
+
+/** Calibrated so one season of storms (about 100 tracks) reads clearly and all 26 years (about 2,700) still separate. */
+const TRACK_REFERENCE = { opacity: 0.6, count: 100 };
+const TRACK_OPACITY_RANGE = { min: 0.08, max: 0.9 };
+
+export function trackOpacity(trackCount: number): number {
+  const scaled = TRACK_REFERENCE.opacity * Math.sqrt(TRACK_REFERENCE.count / Math.max(trackCount, 1));
+  return Math.min(TRACK_OPACITY_RANGE.max, Math.max(TRACK_OPACITY_RANGE.min, scaled));
+}

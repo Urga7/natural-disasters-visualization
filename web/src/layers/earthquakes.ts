@@ -1,3 +1,4 @@
+import { loadCsv } from '../data/loadCsv';
 import { byValue } from './animation';
 import { parsePointEvent } from './parsePointEvent';
 import { pointLayerSettings } from './settings';
@@ -7,7 +8,7 @@ export const earthquakes: LayerDefinition = {
   id: 'earthquakes',
   label: 'Earthquakes',
   color: '#f5c451',
-  file: 'earthquakes.csv',
+  load: () => loadCsv('earthquakes.csv', (row) => parsePointEvent(row, { time: 'time', value: 'mag', description: 'place' })),
   animation: {
     glyph: 'crack',
     // Magnitude is already logarithmic in energy; percentiles would squeeze M6.5 and M9 into nearly the same crack.
@@ -19,7 +20,6 @@ export const earthquakes: LayerDefinition = {
     // Kept low because the cracks are large: a stronger trace builds solid bands along the plate boundaries.
     traceOpacity: 0.03,
   },
-  settings: pointLayerSettings('Magnitude', 'crack'),
-  parseRow: (row) => parsePointEvent(row, { time: 'time', value: 'mag', description: 'place' }),
+  settings: pointLayerSettings('Magnitude', 'Crack'),
   formatValue: (event) => `M ${event.value.toFixed(1)}`,
 };

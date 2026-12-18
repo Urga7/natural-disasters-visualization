@@ -35,6 +35,7 @@ out vec2 v_cell;
 out float v_opacity;
 out float v_growth;
 out float v_flash;
+out float v_north;
 
 const float LIMB_FADE = 0.12;
 
@@ -70,6 +71,7 @@ void main() {
   v_opacity = opacity;
   v_growth = growth;
   v_flash = (1.0 - growth) * mix(0.15, 0.9, a_intensity);
+  v_north = a_position.z >= 0.0 ? 1.0 : 0.0;
 }
 `;
 
@@ -77,7 +79,8 @@ export const fragmentShader = /* glsl */ `#version 300 es
 precision mediump float;
 
 uniform sampler2D u_atlas;
-uniform bool u_crack;
+uniform int u_glyph;
+uniform float u_spinPhase;
 uniform vec3 u_color;
 
 in vec2 v_uv;
@@ -85,8 +88,12 @@ in vec2 v_cell;
 in float v_opacity;
 in float v_growth;
 in float v_flash;
+in float v_north;
 
 out vec4 outColor;
+
+const int CIRCLE = 0;
+const int CRACK = 1;
 
 const float EDGE = 0.06;
 
@@ -101,8 +108,22 @@ float circleCoverage() {
   return 1.0 - smoothstep(v_growth - EDGE, v_growth, distanceFromCenter);
 }
 
+// Two logarithmic spiral arms around an eye. Northern storms turn counterclockwise; southern ones are mirrored, which
+// also reverses their turn.
+float cycloneCoverage() {
+  vec2 p = v_uv * 2.0 - 1.0;
+  p.y = -p.y;
+  if (v_north < 0.5) p.x = -p.x;
+  float radius = length(p) / max(v_growth, 0.01);
+  float arms = 0.5 + 0.5 * cos(2.0 * (atan(p.y, p.x) - u_spinPhase) + 6.0 * log(radius + 0.04));
+  float bands = smoothstep(0.3, 0.8, arms) * (1.0 - smoothstep(0.45, 1.0, radius));
+  float eyewall = smoothstep(0.08, 0.15, radius) * (1.0 - smoothstep(0.17, 0.3, radius));
+  return max(bands * 0.85, eyewall);
+}
+
 void main() {
-  float alpha = (u_crack ? crackCoverage() : circleCoverage()) * v_opacity;
+  float coverage = u_glyph == CRACK ? crackCoverage() : u_glyph == CIRCLE ? circleCoverage() : cycloneCoverage();
+  float alpha = coverage * v_opacity;
   if (alpha < 0.002) discard;
   vec3 color = mix(u_color, vec3(1.0), v_flash);
   outColor = vec4(color * alpha, alpha);
